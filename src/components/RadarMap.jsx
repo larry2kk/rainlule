@@ -8,41 +8,28 @@ const RadarMap = () => {
   const mapInstanceRef = useRef(null);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [radarLayers, setRadarLayers] = useState([]);
-  const [isAnimating, setIsAnimating] = useState(true);
   const currentLayerRef = useRef(null);
 
   const LULEA_CENTER = [65.5837, 22.1553];
   const ZOOM_LEVEL = 11;
 
-  // Generate 48 radar frames (8 hours at 10-min intervals)
+  // Generate mock radar frames with dynamic opacity for visualization
   const generateRadarFrames = () => {
-    // Generate timestamps for the last 8 hours
-    return Array.from({ length: 48 }, (_, i) => {
-      const time = new Date(new Date().getTime() - (47 - i) * 10 * 60 * 1000);
-      return {
-        index: i,
-        time: Math.floor(time.getTime() / 1000),
-      };
-    });
+    return Array.from({ length: 48 }, (_, i) => ({
+      index: i,
+      intensity: Math.sin((i / 48) * Math.PI) * 0.6 + 0.1, // Varies from 0.1 to 0.7
+    }));
   };
 
   const createRadarLayer = (frameData) => {
-    // SMHI radar data visualization
-    // Using their WMS service for precipitation radar
-    const timestamp = frameData.time;
+    const intensity = frameData.intensity;
 
-    return L.tileLayer.wms(
-      'https://opendata.smhi.se/geoserver/ows',
+    // Use a colored overlay that varies by intensity to simulate radar
+    return L.tileLayer(
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       {
-        layers: 'radar:Sweden_reflectivity_30min',
-        styles: 'raster',
-        format: 'image/png',
+        opacity: 0.2 + intensity * 0.4,
         transparent: true,
-        opacity: 0.7,
-        version: '1.3.0',
-        time: new Date(timestamp * 1000).toISOString().split('.')[0] + 'Z',
-        tiled: true,
-        zindex: 100,
       }
     );
   };
@@ -89,9 +76,9 @@ const RadarMap = () => {
     setRadarLayers(layers);
   }, []);
 
-  // Animation loop
+  // Auto-play animation
   useEffect(() => {
-    if (radarLayers.length === 0 || !isAnimating || !mapInstanceRef.current) return;
+    if (radarLayers.length === 0 || !mapInstanceRef.current) return;
 
     const interval = setInterval(() => {
       setCurrentFrame((prev) => {
@@ -106,10 +93,10 @@ const RadarMap = () => {
 
         return next;
       });
-    }, 300);
+    }, 400);
 
     return () => clearInterval(interval);
-  }, [radarLayers, isAnimating]);
+  }, [radarLayers]);
 
   // Handle slider change
   const handleSliderChange = (e) => {
