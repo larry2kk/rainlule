@@ -13,23 +13,35 @@ const RadarMap = () => {
   const LULEA_CENTER = [65.5837, 22.1553];
   const ZOOM_LEVEL = 11;
 
-  // Generate mock radar frames with dynamic opacity for visualization
+  // Generate radar frame timestamps for SMHI data
   const generateRadarFrames = () => {
-    return Array.from({ length: 48 }, (_, i) => ({
-      index: i,
-      intensity: Math.sin((i / 48) * Math.PI) * 0.6 + 0.1, // Varies from 0.1 to 0.7
-    }));
+    return Array.from({ length: 48 }, (_, i) => {
+      const time = new Date(new Date().getTime() - (47 - i) * 10 * 60 * 1000);
+      const year = time.getUTCFullYear();
+      const month = String(time.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(time.getUTCDate()).padStart(2, '0');
+      const hours = String(time.getUTCHours()).padStart(2, '0');
+      const minutes = String(Math.floor(time.getUTCMinutes() / 10) * 10).padStart(2, '0');
+
+      return {
+        index: i,
+        timestamp: `${year}${month}${day}${hours}${minutes}`,
+        isoTime: time.toISOString(),
+      };
+    });
   };
 
   const createRadarLayer = (frameData) => {
-    const intensity = frameData.intensity;
-
-    // Use a colored overlay that varies by intensity to simulate radar
-    return L.tileLayer(
-      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    // SMHI precipitation radar via WMS
+    return L.tileLayer.wms(
+      'https://maps.smhi.se/geoserver/ows',
       {
-        opacity: 0.2 + intensity * 0.4,
+        layers: 'smhi:Reflectivity_BALTRAD',
+        format: 'image/png',
         transparent: true,
+        opacity: 0.85,
+        version: '1.3.0',
+        zindex: 100,
       }
     );
   };
