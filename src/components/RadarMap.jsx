@@ -127,14 +127,6 @@ const RadarMap = () => {
   return (
     <div className="radar-container">
       <div ref={mapRef} className="radar-map" />
-      <div className="controls">
-        <button onClick={() => setIsAnimating(!isAnimating)}>
-          {isAnimating ? '⏸ Pause' : '▶ Play'}
-        </button>
-        <div className="frame-info">
-          Frame {currentFrame + 1} / {radarLayers.length}
-        </div>
-      </div>
       <div className="slider-container">
         <input
           type="range"
