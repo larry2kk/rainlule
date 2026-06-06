@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import './RadarMap.css';
 
 const RadarMap = () => {
   const mapRef = useRef(null);
@@ -11,34 +12,37 @@ const RadarMap = () => {
   const currentLayerRef = useRef(null);
 
   const LULEA_CENTER = [65.5837, 22.1553];
-  const ZOOM_LEVEL = 8;
+  const ZOOM_LEVEL = 11;
 
-  // Generate radar frame timestamps
-  const generateRadarTimestamps = () => {
-    const timestamps = [];
-    const now = new Date();
-
-    for (let i = 11; i >= 0; i--) {
-      const time = new Date(now.getTime() - i * 10 * 60 * 1000);
-      const year = time.getUTCFullYear();
-      const month = String(time.getUTCMonth() + 1).padStart(2, '0');
-      const day = String(time.getUTCDate()).padStart(2, '0');
-      const hours = String(time.getUTCHours()).padStart(2, '0');
-      const minutes = String(time.getUTCMinutes() - (time.getUTCMinutes() % 10)).padStart(2, '0');
-
-      timestamps.push(`${year}${month}${day}${hours}${minutes}`);
-    }
-
-    return timestamps;
+  // Generate 48 radar frames (8 hours at 10-min intervals)
+  const generateRadarFrames = () => {
+    // Generate timestamps for the last 8 hours
+    return Array.from({ length: 48 }, (_, i) => {
+      const time = new Date(new Date().getTime() - (47 - i) * 10 * 60 * 1000);
+      return {
+        index: i,
+        time: Math.floor(time.getTime() / 1000),
+      };
+    });
   };
 
-  const createRadarLayer = (timestamp) => {
-    return L.tileLayer(
-      `https://mapservice.smhi.se/maps/mesan/{z}/{x}/{y}.png`,
+  const createRadarLayer = (frameData) => {
+    // SMHI radar data visualization
+    // Using their WMS service for precipitation radar
+    const timestamp = frameData.time;
+
+    return L.tileLayer.wms(
+      'https://opendata.smhi.se/geoserver/ows',
       {
-        opacity: 0.7,
+        layers: 'radar:Sweden_reflectivity_30min',
+        styles: 'raster',
+        format: 'image/png',
         transparent: true,
-        maxNativeZoom: 13,
+        opacity: 0.7,
+        version: '1.3.0',
+        time: new Date(timestamp * 1000).toISOString().split('.')[0] + 'Z',
+        tiled: true,
+        zindex: 100,
       }
     );
   };
@@ -74,8 +78,8 @@ const RadarMap = () => {
   useEffect(() => {
     if (!mapInstanceRef.current) return;
 
-    const timestamps = generateRadarTimestamps();
-    const layers = timestamps.map(() => createRadarLayer());
+    const frames = generateRadarFrames();
+    const layers = frames.map((frame) => createRadarLayer(frame));
 
     if (layers.length > 0 && currentLayerRef.current === null) {
       layers[0].addTo(mapInstanceRef.current);
@@ -102,10 +106,23 @@ const RadarMap = () => {
 
         return next;
       });
-    }, 500);
+    }, 300);
 
     return () => clearInterval(interval);
   }, [radarLayers, isAnimating]);
+
+  // Handle slider change
+  const handleSliderChange = (e) => {
+    const frame = parseInt(e.target.value);
+    setCurrentFrame(frame);
+
+    if (currentLayerRef.current) {
+      mapInstanceRef.current.removeLayer(currentLayerRef.current);
+    }
+
+    radarLayers[frame].addTo(mapInstanceRef.current);
+    currentLayerRef.current = radarLayers[frame];
+  };
 
   return (
     <div className="radar-container">
@@ -117,6 +134,16 @@ const RadarMap = () => {
         <div className="frame-info">
           Frame {currentFrame + 1} / {radarLayers.length}
         </div>
+      </div>
+      <div className="slider-container">
+        <input
+          type="range"
+          min="0"
+          max={radarLayers.length - 1}
+          value={currentFrame}
+          onChange={handleSliderChange}
+          className="frame-slider"
+        />
       </div>
     </div>
   );
